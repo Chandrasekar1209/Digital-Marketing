@@ -1,0 +1,109 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Tenant represents a company/organization
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  accounts    Account[]
+  reports     Report[]
+  subscriptions Subscription[]
+
+  @@map("tenants")
+}
+
+// User represents a team member
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("member") // admin, member, viewer
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@map("users")
+}
+
+// Account represents a connected social media account
+model Account {
+  id              String   @id @default(cuid())
+  platform        String   // twitter, instagram, facebook, linkedin, tiktok
+  accountName     String
+  accountId       String
+  accessToken     String
+  refreshToken    String?
+  tokenExpiresAt  DateTime?
+  isConnected     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  reports Report[]
+
+  @@unique([tenantId, platform, accountId])
+  @@map("accounts")
+}
+
+// Report represents a social media performance report
+model Report {
+  id              String   @id @default(cuid())
+  title           String
+  description     String?
+  reportType      String   // daily, weekly, monthly, custom
+  startDate       DateTime
+  endDate         DateTime
+  metrics         String   // JSON string of metrics data
+  generatedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+// Subscription represents a tenant's subscription plan
+model Subscription {
+  id              String   @id @default(cuid())
+  plan            String   // starter, professional, enterprise
+  status          String   @default("active") // active, cancelled, suspended
+  amount          Int      // in cents
+  currency        String   @default("usd")
+  billingCycle    String   // monthly, yearly
+  currentPeriodStart DateTime
+  currentPeriodEnd DateTime
+  cancelledAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
